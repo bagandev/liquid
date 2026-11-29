@@ -1,15 +1,20 @@
 {
   "cSpell.words": [
     "bagandev",
+    "cdylib",
     "debouncer",
     "emnapi",
     "globset",
     "kstr",
+    "libuv",
     "msvc",
     "napi",
     "Renderable",
     "rlib",
+    "sasso",
     "serde",
+    "stylesheet",
+    "threadpool",
     "threadsafe",
     "tsfn",
     "unwatch"

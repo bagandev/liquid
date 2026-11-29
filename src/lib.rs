@@ -6,7 +6,9 @@
 
 mod front_matter;
 mod hooks;
+pub mod ignore;
 mod jekyll_include_tag;
+pub mod sass;
 pub mod split_matter;
 pub mod watch;
 

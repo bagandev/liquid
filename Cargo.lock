@@ -326,6 +326,8 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "notify-debouncer-full",
+ "regex",
+ "sasso",
  "serde_json",
  "serde_yml",
  "tokio",
@@ -708,6 +710,21 @@ checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
 ]
+
+[[package]]
+name = "sasso"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e28f6ef343637ded1f9a0d119fdf69ae6e60860e332428f3d301cb82b7e964bb"
+dependencies = [
+ "sasso-core",
+]
+
+[[package]]
+name = "sasso-core"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "15df4e6474bc6909a74eb2fff03b2ff1b751f38ed64e96b1f4f64fe5fa3427b3"
 
 [[package]]
 name = "semver"

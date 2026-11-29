@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { LiquidEngine } = require("./liquid");
+const { LiquidEngine, sass } = require("./liquid");
 
 test("renders Jekyll-style includes with parameters", async () => {
     const engine = new LiquidEngine();

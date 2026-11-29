@@ -1,6 +1,6 @@
 {
   "name": "@bagandev/liquid",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Liquid template rendering for Node.js, implemented in Rust",
   "keywords": [
     "rust",
