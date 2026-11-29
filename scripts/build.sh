@@ -23,6 +23,9 @@ export const frontMatter = nativeBinding.frontMatter
 export const LiquidExtension = nativeBinding.LiquidExtension
 export const SourcePriority = nativeBinding.SourcePriority
 export const splitFrontMatter = nativeBinding.splitFrontMatter
+export const ignore = nativeBinding.ignore
+export const sass = nativeBinding.sass
+export const watch = nativeBinding.watch
 EOF
 
 npx oxlint index.cjs
@@ -72,6 +75,9 @@ export const frontMatter = nativeBinding.frontMatter
 export const LiquidExtension = nativeBinding.LiquidExtension
 export const SourcePriority = nativeBinding.SourcePriority
 export const splitFrontMatter = nativeBinding.splitFrontMatter
+export const ignore = nativeBinding.ignore
+export const sass = nativeBinding.sass
+export const watch = nativeBinding.watch
 EOF
 
 cat << 'EOF' > "$PACKAGE_FILE"
