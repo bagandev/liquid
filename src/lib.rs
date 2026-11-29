@@ -6,7 +6,9 @@
 
 mod front_matter;
 mod hooks;
+mod jekyll_include_tag;
 pub mod split_matter;
+pub mod watch;
 
 use hooks::{
     block::{LiquidBlock, LiquidBlockArgs, LiquidBlockReturn},
@@ -17,22 +19,21 @@ use hooks::{
     },
     tag::{LiquidTag, LiquidTagArgs, LiquidTagReturn},
 };
+use jekyll_include_tag::JekyllIncludeTag;
 
 use front_matter::front_matter;
 // use matter::extract_layout_and_body;
 
-use std::collections::HashMap;
-use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, RwLock};
+use std::{collections::HashMap, sync::OnceLock};
+use std::{collections::hash_map::DefaultHasher, sync::Weak};
 
-use liquid::ParserBuilder;
-use liquid::partials::LazyCompiler;
+use liquid_engine::ParserBuilder;
+// use liquid_engine::partials::LazyCompiler;
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-
-use crate::LiquidExtension::Html;
 
 #[napi(string_enum)]
 #[derive(Debug, Clone)]
@@ -48,7 +49,7 @@ impl LiquidExtension {
     /// Returns this extension without a leading dot.
     pub fn to_str(self) -> &'static str {
         match self {
-            Html => "html",
+            LiquidExtension::Html => "html",
             LiquidExtension::Liquid => "liquid",
         }
     }
@@ -63,8 +64,8 @@ pub struct LiquidEngine {
     config: RwLock<EngineConfig>,
 
     // Lazily compiled parser and template cache
-    parser: Arc<RwLock<Option<Arc<liquid::Parser>>>>,
-    cache: Arc<RwLock<HashMap<u64, Arc<liquid::Template>>>>,
+    parser: Arc<RwLock<Option<Arc<liquid_engine::Parser>>>>,
+    cache: Arc<RwLock<HashMap<u64, Arc<liquid_engine::Template>>>>,
 }
 
 struct EngineConfig {
@@ -206,10 +207,10 @@ impl LiquidEngine {
         })
     }
     fn render_cached(
-        parser: &liquid::Parser,
-        cache: &RwLock<HashMap<u64, Arc<liquid::Template>>>,
+        parser: &liquid_engine::Parser,
+        cache: &RwLock<HashMap<u64, Arc<liquid_engine::Template>>>,
         source: &str,
-        globals: &liquid::Object,
+        globals: &liquid_engine::Object,
     ) -> napi::Result<String> {
         let cache_key = Self::hash_template(source);
 
@@ -256,7 +257,7 @@ impl LiquidEngine {
         Ok(())
     }
     /// Returns the active parser, building it lazily if needed.
-    fn get_or_build_parser(&self) -> napi::Result<Arc<liquid::Parser>> {
+    fn get_or_build_parser(&self) -> napi::Result<Arc<liquid_engine::Parser>> {
         let config = self
             .config
             .read()
@@ -273,39 +274,45 @@ impl LiquidEngine {
             }
         }
 
-        // 2. Slow path: build parser from current plugins
-        let mut builder = ParserBuilder::with_stdlib();
+        // 2. Create the shared HybridPartialSource and OnceLock<Weak<Parser>> slot
+        let partials_dir = config.partials_dir.clone();
+        let partial_loader = config.partial_loader.clone();
+        let partial_priority = config.partial_priority;
+        let partial_extensions = config.partial_extensions.clone();
 
-        for filter in &config.filters {
+        let source = Arc::new(HybridPartialSource {
+            loader: partial_loader,
+            partials_dir: partials_dir.map(PathBuf::from),
+            priority: partial_priority,
+            extensions: partial_extensions,
+        });
+
+        let parser_weak_slot: Arc<OnceLock<Weak<liquid_engine::Parser>>> =
+            Arc::new(OnceLock::new());
+
+        // 3. Build the parser with custom plugins + JekyllIncludeTag overriding `include`
+        let mut builder = ParserBuilder::with_stdlib().tag(JekyllIncludeTag {
+            source: Arc::clone(&source),
+            parser: Arc::clone(&parser_weak_slot),
+        });
+
+        for filter in config.filters.iter() {
             builder = builder.filter(filter.clone());
         }
-        for tag in &config.tags {
+        for tag in config.tags.iter() {
             builder = builder.tag(tag.clone());
         }
-        for block in &config.blocks {
+        for block in config.blocks.iter() {
             builder = builder.block(block.clone());
         }
-
-        // Build with or without partials without reassigning across different generic types
-        let parser = if config.partials_dir.is_some() || config.partial_loader.is_some() {
-            let source = HybridPartialSource {
-                loader: config.partial_loader.clone(),
-                partials_dir: config.partials_dir.as_ref().map(PathBuf::from),
-                priority: config.partial_priority,
-                extensions: config.partial_extensions.clone(),
-            };
-
-            builder
-                .partials(LazyCompiler::new(source))
-                .build()
-                .map_err(|e| napi::Error::from_reason(e.to_string()))?
-        } else {
+        let built = Arc::new(
             builder
                 .build()
-                .map_err(|e| napi::Error::from_reason(e.to_string()))?
-        };
+                .map_err(|e| napi::Error::from_reason(e.to_string()))?,
+        );
 
-        let built = Arc::new(parser);
+        // 4. Populate the OnceLock with a Weak pointer to the newly built Parser
+        let _ = parser_weak_slot.set(Arc::downgrade(&built));
 
         let mut write_guard = self
             .parser
@@ -796,7 +803,7 @@ impl LiquidEngine {
                 ctx_obj.insert("page".to_string(), parsed_page.front_matter);
             }
 
-            let mut globals: liquid::Object =
+            let mut globals: liquid_engine::Object =
                 serde_json::from_value(serde_json::Value::Object(ctx_obj))
                     .map_err(|e| napi::Error::from_reason(e.to_string()))?;
 
@@ -826,7 +833,7 @@ impl LiquidEngine {
 
                 // Expose the layout's own YAML front matter as {{ layout.* }}
                 if matches!(&parsed_layout.front_matter, serde_json::Value::Object(map) if !map.is_empty()) {
-                    let layout_val: liquid::model::Value =
+                    let layout_val: liquid_engine::model::Value =
                         serde_json::from_value(parsed_layout.front_matter)
                             .map_err(|e| napi::Error::from_reason(e.to_string()))?;
                     globals.insert("layout".into(), layout_val);
@@ -835,11 +842,11 @@ impl LiquidEngine {
                 // Inject the rendered inner content into {{ content }} and {{ content_for_layout }}
                 globals.insert(
                     "content".into(),
-                    liquid::model::Value::scalar(current_html.clone()),
+                    liquid_engine::model::Value::scalar(current_html.clone()),
                 );
                 globals.insert(
                     "content_for_layout".into(),
-                    liquid::model::Value::scalar(current_html),
+                    liquid_engine::model::Value::scalar(current_html),
                 );
 
                 current_html = Self::render_cached(&parser, &cache, &parsed_layout.body, &globals)?;

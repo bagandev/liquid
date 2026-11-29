@@ -3,12 +3,12 @@
 //! How Partials Work in liquid 0.26
 //!
 //! `ParserBuilder::partials()`` expects a PartialCompiler,
-//! such as `EagerCompiler<T>`` or `LazyCompiler<T>``, where T implements `liquid::partials::PartialSource`.
+//! such as `EagerCompiler<T>`` or `LazyCompiler<T>``, where T implements `liquid_engine::partials::PartialSource`.
 //!
 //! - `EagerCompiler`: Compiles partials once when `build()` is called (fast, ideal for known folders).
 //! - `LazyCompiler`: Loads and compiles partials on demand during `parser.parse()` (ideal for dynamic JS callbacks or databases).
 
-use liquid::partials::PartialSource;
+use liquid_engine::partials::PartialSource;
 use napi::bindgen_prelude::*;
 use napi::threadsafe_function::ThreadsafeFunction;
 use napi_derive::napi;

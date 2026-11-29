@@ -3,11 +3,11 @@ use napi::threadsafe_function::ThreadsafeFunction;
 use std::io::Write;
 use std::sync::Arc;
 
-use liquid::ValueView;
 use liquid_core::{
     BlockReflection, Expression, Language, ParseBlock, Renderable, Result, Runtime, TagBlock,
     TagTokenIter, Template,
 };
+use liquid_engine::ValueView;
 
 pub type LiquidBlockArgs = FnArgs<(String, Vec<serde_json::Value>)>;
 pub type LiquidBlockReturn = Either<String, Promise<String>>;

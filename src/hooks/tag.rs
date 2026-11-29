@@ -3,10 +3,10 @@ use napi::threadsafe_function::ThreadsafeFunction;
 use std::io::Write;
 use std::sync::Arc;
 
-use liquid::ValueView;
 use liquid_core::{
     Expression, Language, ParseTag, Renderable, Result, Runtime, TagReflection, TagTokenIter,
 };
+use liquid_engine::ValueView;
 
 pub type LiquidTagArgs = FnArgs<(Vec<serde_json::Value>,)>;
 pub type LiquidTagReturn = Either<String, Promise<String>>;
